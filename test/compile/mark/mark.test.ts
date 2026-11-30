@@ -252,6 +252,21 @@ describe('Mark', () => {
       expect(markGroup[0].from.facet.groupby).toEqual(['bar']);
     });
 
+    it('should clip a rounded stacked bar at its outer group', () => {
+      const model = parseUnitModelWithScaleAndLayoutSize({
+        mark: {type: 'bar', cornerRadius: 2, clip: true},
+        encoding: {
+          x: {type: 'nominal', field: 'bar'},
+          y: {type: 'quantitative', field: 'foo'},
+        },
+      });
+
+      const [group] = parseMarkGroupsAndLabels(model).mark;
+      const [rect] = group.marks[0].marks;
+      expect(group.clip).toBe(true);
+      expect(rect.clip).toBeUndefined();
+    });
+
     it('should round the left or right end of horizontal stacked bar groups', () => {
       const model = parseUnitModelWithScaleAndLayoutSize({
         mark: {

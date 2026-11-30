@@ -115,7 +115,7 @@ const STACK_GROUP_PREFIX = 'stack_group_';
  */
 function getGroupsForStackedBarWithCornerRadius(model: UnitModel, cornerRadiusEnd: CornerRadiusEnd | undefined) {
   // Generate the mark
-  const [mark] = getMarkGroup(model, {fromPrefix: STACK_GROUP_PREFIX});
+  const [{clip, ...mark}] = getMarkGroup(model, {fromPrefix: STACK_GROUP_PREFIX});
 
   // Get the scale for the stacked field
   const fieldScale = model.scaleName(model.stack.fieldChannel);
@@ -253,6 +253,9 @@ function getGroupsForStackedBarWithCornerRadius(model: UnitModel, cornerRadiusEn
   return [
     {
       type: 'group',
+      // A mark clips to its parent, and the inner group has no size along the stack, so the
+      // clip goes here, where the parent is the plot.
+      ...(clip ? {clip} : {}),
       from: {
         facet: {
           data: model.requestDataName(DataSourceType.Main),
