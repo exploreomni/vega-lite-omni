@@ -476,7 +476,7 @@ describe('Mark', () => {
       });
 
       it(
-        'should parse mark with label when the mark is stacked bar with rounded corner with a warning',
+        'should label a rounded stacked bar from an unclipped copy of the bars',
         log.wrap((localLogger) => {
           const model = parseUnitModelWithScale({
             mark: {
@@ -490,27 +490,23 @@ describe('Mark', () => {
             },
           });
           const {mark, label} = parseMarkGroupsAndLabels(model);
-          expect(label).toBeFalsy();
-          expect(mark[0].marks[0].marks[1]).toEqual({
-            name: 'marks_label',
-            type: 'text',
-            style: ['text'],
-            from: {data: 'marks'},
-            encode: {
-              update: {
-                fill: {value: 'black'},
-                description: {
-                  signal:
-                    '"bar2: " + (isValid(datum["bar2"]) ? isArray(datum["bar2"]) ? join(datum["bar2"], \' \') : datum["bar2"] : ""+datum["bar2"])',
-                },
-                text: {signal: 'isValid(datum.datum["bar2"]) ? datum.datum["bar2"] : ""+datum.datum["bar2"]'},
-              },
-            },
-            transform: [
-              {type: 'label', size: {signal: '[width, height]'}, anchor: ['right', 'right'], offset: [2, -2]},
-            ],
+          const [group, labelBars] = mark;
+
+          expect(group.marks[0].marks.map((m: {type: string}) => m.type)).toEqual(['rect']);
+          expect(labelBars).toMatchObject({
+            name: 'marks_label_bars',
+            type: 'rect',
+            interactive: false,
+            aria: false,
+            from: {data: 'main'},
           });
-          expect(localLogger.warns[0]).toEqual(log.message.ROUNDED_CORNERS_STACKED_BAR_WITH_AVOID);
+          expect(labelBars.encode.update).toMatchObject({
+            opacity: {value: 0},
+            x: {scale: 'x', field: 'foo_end'},
+            x2: {scale: 'x', field: 'foo_start'},
+          });
+          expect(label).toMatchObject({name: 'marks_label', from: {data: 'marks_label_bars'}});
+          expect(localLogger.warns).toEqual([]);
         }),
       );
     });
