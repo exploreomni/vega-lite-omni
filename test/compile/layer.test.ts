@@ -298,4 +298,33 @@ describe('Layer', () => {
       expect(transform).not.toHaveProperty('avoidMarks');
     });
   });
+
+  describe("label's avoidMarks on a rounded stacked bar", () => {
+    it("should avoid the bars a sibling's label reads", () => {
+      const model = parseModel({
+        data: {values: [{a: 'x', b: 1, c: 'p'}]},
+        encoding: {
+          x: {field: 'a', type: 'nominal'},
+          y: {field: 'b', type: 'quantitative'},
+        },
+        layer: [
+          {
+            mark: {type: 'bar', cornerRadiusEnd: 4},
+            encoding: {
+              color: {field: 'c', type: 'nominal'},
+              label: {field: 'b', type: 'quantitative'},
+            },
+          },
+          {
+            mark: 'point',
+            encoding: {label: {field: 'b', type: 'quantitative', avoid: {ancestor: 1}}},
+          },
+        ],
+      });
+      model.parse();
+
+      const [transform] = (model.children[1] as UnitModel).labelMark.transform;
+      expect(transform.avoidMarks).toEqual(['layer_0_marks_label_bars', 'layer_0_marks_label']);
+    });
+  });
 });
