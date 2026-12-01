@@ -18,7 +18,6 @@ import { Type } from '../type.js';
 import { VgSortField } from '../vega.schema.js';
 import { SelectionProjection } from '../compile/selection/project.js';
 import { ParameterExtent } from '../selection.js';
-export declare const ROUNDED_CORNERS_STACKED_BAR_WITH_AVOID = "Labels on stacked bar chart with rounded corners can only avoid the base mark (stacked bars)";
 export declare function invalidSpec(spec: GenericSpec<any, any, any, any>): string;
 export declare const FIT_NON_SINGLE = "Autosize \"fit\" only works for single views and layered views.";
 export declare function containerSizeNonSingle(name: 'width' | 'height'): string;

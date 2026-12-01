@@ -1556,7 +1556,6 @@ function mergeTitleComponent(v1, v2) {
 /**
  * Collection of all Vega-Lite Error Messages
  */
-const ROUNDED_CORNERS_STACKED_BAR_WITH_AVOID = 'Labels on stacked bar chart with rounded corners can only avoid the base mark (stacked bars)';
 function invalidSpec(spec) {
     return `Invalid specification ${stringify(spec)}. Make sure the specification includes at least one of the following properties: "mark", "layer", "facet", "hconcat", "vconcat", "concat", or "repeat".`;
 }
@@ -20479,7 +20478,7 @@ function parseMarkGroupsAndLabels(model) {
         const hasCornerRadius = cornerRadiusEnd ||
             VG_CORNERRADIUS_CHANNELS.some((prop) => getMarkPropOrConfig(prop, model.markDef, model.config));
         if (model.stack && !model.fieldDef('size') && hasCornerRadius) {
-            return { mark: getGroupsForStackedBarWithCornerRadius(model, cornerRadiusEnd) };
+            return getGroupsForStackedBarWithCornerRadius(model, cornerRadiusEnd);
         }
     }
     const label = getLabelMark(model, model.getName('marks'));
@@ -20518,7 +20517,7 @@ const STACK_GROUP_PREFIX = 'stack_group_';
  */
 function getGroupsForStackedBarWithCornerRadius(model, cornerRadiusEnd) {
     // Generate the mark
-    const [mark] = getMarkGroup(model, { fromPrefix: STACK_GROUP_PREFIX });
+    const [{ clip, ...mark }] = getMarkGroup(model, { fromPrefix: STACK_GROUP_PREFIX });
     // Get the scale for the stacked field
     const fieldScale = model.scaleName(model.stack.fieldChannel);
     const stackField = (opt = {}) => model.vgField(model.stack.fieldChannel, opt);
@@ -20641,13 +20640,17 @@ function getGroupsForStackedBarWithCornerRadius(model, cornerRadiusEnd) {
         groupUpdate.strokeForeground = { value: true };
         groupUpdate.strokeOffset = { value: 0 };
     }
-    const label = getLabelMark(model, model.getName('marks'));
-    if (model.encoding.label && getAncestorLevel(model.encoding.label.avoid) > 0) {
-        warn(ROUNDED_CORNERS_STACKED_BAR_WITH_AVOID);
-    }
-    return [
+    // The group clips to the rounded bar, cutting any label past the bar's end, and a mark
+    // inside a facet group can't feed a label outside it. So labels read an invisible,
+    // unclipped copy of the bars.
+    const labelBars = model.encoding.label ? labelBarsFor(model) : undefined;
+    const label = labelBars ? getLabelMark(model, labelBars.name) : null;
+    const groups = [
         {
             type: 'group',
+            // A mark clips to its parent, and the inner group has no size along the stack, so the
+            // clip goes here, where the parent is the plot.
+            ...(clip ? { clip } : {}),
             from: {
                 facet: {
                     data: model.requestDataName(DataSourceType.Main),
@@ -20671,11 +20674,23 @@ function getGroupsForStackedBarWithCornerRadius(model, cornerRadiusEnd) {
                 {
                     type: 'group',
                     encode: { update: innerGroupUpdate },
-                    marks: [mark, ...(label ? [label] : [])],
+                    marks: [mark],
                 },
             ],
         },
     ];
+    return { mark: label ? [...groups, labelBars] : groups, label };
+}
+function labelBarsFor(model) {
+    const [bars] = getMarkGroup(model);
+    return {
+        ...bars,
+        name: model.getName('marks_label_bars'),
+        // Vega hit-tests a filled mark at any opacity.
+        interactive: false,
+        aria: false,
+        encode: { update: { ...bars.encode.update, opacity: { value: 0 } } },
+    };
 }
 function getSort(model) {
     const { encoding, stack, mark, markDef, config } = model;
