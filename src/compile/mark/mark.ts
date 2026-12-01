@@ -1,6 +1,6 @@
 import {LabelTransform, Mark as VGMark, BaseMark, Encodable, array, LabelAnchor} from 'vega';
 import {isArray} from 'vega-util';
-import {getAncestorLevel, FieldRefOption, isFieldDef, isValueDef, vgField} from '../../channeldef.js';
+import {FieldRefOption, isFieldDef, isValueDef, vgField} from '../../channeldef.js';
 import {DataSourceType} from '../../data.js';
 import {Encoding, pathGroupingFields} from '../../encoding.js';
 import {AREA, BAR, LINE, Mark, TRAIL, isPathMark} from '../../mark.js';
@@ -70,7 +70,7 @@ export function parseMarkGroupsAndLabels(model: UnitModel): {mark: any[]; label?
       cornerRadiusEnd ||
       VG_CORNERRADIUS_CHANNELS.some((prop) => getMarkPropOrConfig(prop, model.markDef, model.config));
     if (model.stack && !model.fieldDef('size') && hasCornerRadius) {
-      return {mark: getGroupsForStackedBarWithCornerRadius(model, cornerRadiusEnd)};
+      return getGroupsForStackedBarWithCornerRadius(model, cornerRadiusEnd);
     }
   }
 
@@ -115,7 +115,7 @@ const STACK_GROUP_PREFIX = 'stack_group_';
  */
 function getGroupsForStackedBarWithCornerRadius(model: UnitModel, cornerRadiusEnd: CornerRadiusEnd | undefined) {
   // Generate the mark
-  const [mark] = getMarkGroup(model, {fromPrefix: STACK_GROUP_PREFIX});
+  const [{clip, ...mark}] = getMarkGroup(model, {fromPrefix: STACK_GROUP_PREFIX});
 
   // Get the scale for the stacked field
   const fieldScale = model.scaleName(model.stack.fieldChannel);
@@ -245,14 +245,18 @@ function getGroupsForStackedBarWithCornerRadius(model: UnitModel, cornerRadiusEn
     groupUpdate.strokeOffset = {value: 0};
   }
 
-  const label = getLabelMark(model, model.getName('marks'));
-  if (model.encoding.label && getAncestorLevel(model.encoding.label.avoid) > 0) {
-    log.warn(log.message.ROUNDED_CORNERS_STACKED_BAR_WITH_AVOID);
-  }
+  // The group clips to the rounded bar, cutting any label past the bar's end, and a mark
+  // inside a facet group can't feed a label outside it. So labels read an invisible,
+  // unclipped copy of the bars.
+  const labelBars = model.encoding.label ? labelBarsFor(model) : undefined;
+  const label = labelBars ? getLabelMark(model, labelBars.name) : null;
 
-  return [
+  const groups = [
     {
       type: 'group',
+      // A mark clips to its parent, and the inner group has no size along the stack, so the
+      // clip goes here, where the parent is the plot.
+      ...(clip ? {clip} : {}),
       from: {
         facet: {
           data: model.requestDataName(DataSourceType.Main),
@@ -276,11 +280,25 @@ function getGroupsForStackedBarWithCornerRadius(model: UnitModel, cornerRadiusEn
         {
           type: 'group',
           encode: {update: innerGroupUpdate},
-          marks: [mark, ...(label ? [label] : [])],
+          marks: [mark],
         },
       ],
     },
   ];
+
+  return {mark: label ? [...groups, labelBars] : groups, label};
+}
+
+function labelBarsFor(model: UnitModel) {
+  const [bars] = getMarkGroup(model);
+  return {
+    ...bars,
+    name: model.getName('marks_label_bars'),
+    // Vega hit-tests a filled mark at any opacity.
+    interactive: false,
+    aria: false,
+    encode: {update: {...bars.encode.update, opacity: {value: 0}}},
+  };
 }
 
 export function getSort(model: UnitModel): VgCompare {
